@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Advanced Calculator</title>
+<style>
+*{ 
+	box-sizing:border-box;
+	font-family:Segoe UI, 
+	sans-serif; 
+}
+
+body{ 
+	margin:0; 
+	min-height:100vh;
+	background:linear-gradient(135deg,#9ad7ff,#d4f1ff); 
+	display:flex; 
+	justify-content:center; 
+	align-items:center; 
+	padding:20px; 
+	}
+	
+body.dark{ 
+	background:#121212; 
+	}
+	
+.container{ 
+	width:100%; 
+	max-width:380px; 
+	background:white; 
+	border-radius:25px; 
+	padding:20px; 
+	box-shadow:0 20px 40px rgba(0,0,0,.2); 
+	}
+	
+body.dark .container{ 
+	background:#1e1e1e; 
+	color:white; 
+	}
+	
+.top{ 
+	display:flex; 
+	justify-content:space-between; 
+	margin-bottom:10px; 
+	}
+	
+.top button{ 
+	padding:8px 12px; 
+	font-size:14px; 
+	}
+	
+.display{ 
+	background:#eaf2f8; 
+	border-radius:15px; padding:15px; 
+	text-align:right; word-wrap:break-word; 
+	}
+	
+body.dark .display{ 
+	background:#333; 
+	}
+	
+.display small{ 
+	min-height:22px; 
+	display:block; 
+	font-size:14px; 
+	color:#666; 
+	}
+	
+body.dark .display small{ 
+	color:#bbb; 
+	}
+	
+.display h2{ 
+	margin:5px 0; 
+	font-size:26px; 
+	}
+.keys{ 
+	display:grid; 
+	grid-template-columns:repeat(4,1fr); 
+	gap:10px; 
+	margin-top:15px; 
+	}
+	
+button{ 
+	padding:14px; 
+	border:none; 
+	border-radius:12px; 
+	font-size:16px; 
+	cursor:pointer; 
+	background:#f1f3f6; 
+	transition:.15s; 
+	}
+button:hover{ 
+	transform:scale(.97); 
+	}
+	
+.equal{ 
+	grid-column:span 2; 
+	background:#4da3ff; 
+	color:white; 
+	}
+	
+.history{ 
+	max-height:200px; 
+	overflow:auto; 
+	font-size:14px; 
+	margin-top:12px; 
+	border-top:1px solid #ddd; 
+	padding-top:6px; 
+	}
+	
+.history div{ 
+	padding:4px; 
+	cursor:pointer; 
+	display:flex; 
+	justify-content:space-between; 
+	align-items:center; 
+	}
+	
+.history div:hover{ 
+	background:#ddd; 
+	}
+	
+body.dark .history div:hover{ 
+	background:#444; 
+	}
+	
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <div class="top">
+    <button onclick="toggleTheme()">🌙</button>
+    <button onclick="toggleMode(this)">DEG</button>
+  </div>
+
+  <div class="display">
+    <small id="exp"></small>
+    <h2 id="res">0</h2>
+  </div>
+
+  <div class="keys">
+    <button onclick="clearAll()">AC</button>
+    <button onclick="del()">DEL</button>
+    <button onclick="add('π')">π</button>
+    <button onclick="add('/')">÷</button>
+    <button onclick="add('sin(')">sin</button>
+    <button onclick="add('cos(')">cos</button>
+    <button onclick="add('tan(')">tan</button>
+    <button onclick="add('*')">×</button>
+    <button onclick="add('7')">7</button>
+    <button onclick="add('8')">8</button>
+    <button onclick="add('9')">9</button>
+    <button onclick="add('-')">−</button>
+    <button onclick="add('4')">4</button>
+    <button onclick="add('5')">5</button>
+    <button onclick="add('6')">6</button>
+    <button onclick="add('+')">+</button>
+    <button onclick="add('1')">1</button>
+    <button onclick="add('2')">2</button>
+    <button onclick="add('3')">3</button>
+    <button onclick="add('^2')">x²</button>
+    <button onclick="add('0')">0</button>
+    <button onclick="add('.')">.</button>
+    <button onclick="add('√(')">√</button>
+    <button onclick="add('(')">(</button>
+    <button onclick="add(')')">)</button>
+    <button onclick="calculate()" class="equal">=</button>
+  </div>
+
+  <div class="history" id="history"></div>
+
+</div>
+
+<script>
+let expression = "";
+let isDegree = true;
+let history = [];
+
+const expEl = document.getElementById("exp");
+const resEl = document.getElementById("res");
+const historyEl = document.getElementById("history");
+
+
+function loadHistory() {
+  fetch("CalculatorServlet")
+    .then(r => r.json())
+    .then(data => {
+      history = data;
+      renderHistory();
+    })
+    .catch(() => console.log("History load error"));
+}
+
+
+function renderHistory() {
+  historyEl.innerHTML = "";
+
+  history.forEach((h, idx) => {
+    let div = document.createElement("div");
+
+    let span = document.createElement("span");
+    span.innerText = h;
+    span.onclick = () => {
+      expression = h.split("=")[0].trim();
+      expEl.innerText = expression;
+    };
+
+    let delBtn = document.createElement("button");
+    delBtn.innerHTML = "🗑️";
+    delBtn.style.border = "none";
+    delBtn.style.background = "transparent";
+    delBtn.style.cursor = "pointer";
+
+    delBtn.onclick = (e) => {
+      e.stopPropagation();
+      fetch(`CalculatorServlet?index=${idx}`, { method: "DELETE" })
+        .then(() => loadHistory());
+    };
+
+    div.appendChild(span);
+    div.appendChild(delBtn);
+    historyEl.appendChild(div);
+  });
+
+  if (history.length > 0) {
+    let clearBtn = document.createElement("button");
+    clearBtn.innerText = "Clear History";
+    clearBtn.style.width = "100%";
+    clearBtn.style.marginTop = "5px";
+    clearBtn.onclick = () => {
+      fetch("CalculatorServlet?clearAll=true", { method: "DELETE" })
+        .then(() => loadHistory());
+    };
+    historyEl.appendChild(clearBtn);
+  }
+}
+
+
+function add(v) {
+  if ((v === "π" || v === "√(" || v.includes("sin") || v.includes("cos") || v.includes("tan")) &&
+      /[0-9π)]$/.test(expression)) expression += "*";
+
+  expression += v;
+  expEl.innerText = expression;
+}
+
+function clearAll() {
+  expression = "";
+  expEl.innerText = "";
+  resEl.innerText = "0";
+}
+
+function del() {
+  expression = expression.slice(0, -1);
+  expEl.innerText = expression;
+}
+
+
+function toggleMode(btn) {
+  isDegree = !isDegree;
+  btn.innerText = isDegree ? "DEG" : "RAD";
+}
+
+function toggleTheme() {
+  document.body.classList.toggle("dark");
+}
+
+
+function calculate() {
+  if (!expression) return;
+
+  fetch("CalculatorServlet", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      expression: expression,
+      mode: isDegree ? "DEG" : "RAD"
+    })
+  })
+  .then(r => r.text())
+  .then(result => {
+    if (!result || result.startsWith("Error")) {
+      resEl.innerText = "undefined";
+      return;
+    }
+
+    resEl.innerText = parseFloat(result).toFixed(15);
+    expression = result;
+    expEl.innerText = expression;
+
+    loadHistory(); // refresh immediately
+  })
+  .catch(() => {
+    resEl.innerText = "Server Error";
+  });
+}
+
+
+document.addEventListener("keydown", e => {
+  if (/[0-9.+\-*/()]/.test(e.key)) add(e.key);
+  if (e.key === "Enter") calculate();
+  if (e.key === "Backspace") del();
+});
+
+
+loadHistory();
+setInterval(loadHistory, 2000); 
+</script>
+
+</body>
+</html>
